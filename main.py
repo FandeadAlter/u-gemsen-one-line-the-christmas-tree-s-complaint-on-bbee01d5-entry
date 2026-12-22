@@ -1,79 +1,113 @@
 #!/usr/bin/env python3
-"""Family Tree, Curb Pickup 6:05
+"""Family Tree, Curbside 6:05
 
 One line, at most 200 characters, spoken by the Christmas tree itself on
-Christmas morning: its complaint after weeks of holding up ornaments,
-lights and a star while everyone else slept.
-
-The grievance is kept as a small tally of concrete facts -- how long the
-tree has stood there, what it has been carrying, and the two clock times
-that bookend Christmas morning -- and the line is assembled from those
-parts, then self-checked before it is written out.
+Christmas morning. The complaint is modelled as a dated timeline: a long
+service period carrying the decorations, then two minutes on Christmas
+morning that undo it. Each timeline beat renders one clause, the beats
+are joined in chronological order, and the result is validated against
+the tally before anything is written out.
 """
 
 from dataclasses import dataclass
 from pathlib import Path
 
 MAX_CHARS = 200
+CLOSING = "Merry Christmas to me."
 
 
 @dataclass(frozen=True)
-class Tally:
-    """What the tree has endured, in numbers it can prove."""
+class Burden:
+    """What the tree carried, and for how long."""
 
-    since: str          # the day the decorating started
-    ornaments: int      # baubles hung on its branches
-    lights: int         # bulbs it has kept glowing
-    star: str           # the topper, and its condition
-    gifts_at: str       # when the presents were opened
-    stripped_at: str    # when it was stripped for disposal
-    destination: str    # where it is headed next
-    nickname: str       # what the family called it, in quotes
+    ornaments: int
+    lights: int
+    star: str
+    duration: str
+
+    def clause(self) -> str:
+        items = (
+            f"{self.ornaments} ornaments",
+            f"{self.lights} lights",
+            f"your {self.star}",
+        )
+        carried = ", ".join(items[:-1]) + f", and {items[-1]}"
+        return f"I held {carried} {self.duration}."
+
+    def evidence(self) -> tuple[str, ...]:
+        return (
+            f"{self.ornaments} ornaments",
+            f"{self.lights} lights",
+            self.star,
+            self.duration,
+        )
 
 
-TALLY = Tally(
-    since="all month",
-    ornaments=83,
-    lights=612,
-    star="crooked star",
-    gifts_at="6:04",
-    stripped_at="6:05",
-    destination="curbside",
-    nickname="Merry Christmas to me.",
+@dataclass(frozen=True)
+class Morning:
+    """The two Christmas-morning minutes, in order."""
+
+    gifts_at: str
+    abandoned_at: str
+    destination: str
+
+    def clause(self) -> str:
+        beats = (
+            f"At {self.gifts_at} you opened gifts",
+            f"at {self.abandoned_at}, you left me {self.destination}",
+        )
+        return "; ".join(beats) + "."
+
+    def evidence(self) -> tuple[str, ...]:
+        return (self.gifts_at, self.abandoned_at, self.destination)
+
+
+@dataclass(frozen=True)
+class Complaint:
+    burden: Burden
+    morning: Morning
+    closing: str = CLOSING
+
+    def render(self) -> str:
+        beats = (self.burden.clause(), self.morning.clause(), self.closing)
+        return " ".join(beats)
+
+    def required_details(self) -> tuple[str, ...]:
+        return (
+            *self.burden.evidence(),
+            *self.morning.evidence(),
+            self.closing,
+        )
+
+
+COMPLAINT = Complaint(
+    burden=Burden(ornaments=83, lights=612, star="crooked star", duration="all month"),
+    morning=Morning(gifts_at="6:04", abandoned_at="6:05", destination="curbside"),
 )
 
 
-def assemble(tally: Tally) -> str:
-    """Build the complaint sentence by sentence from the tally."""
-    service = (
-        f"I held {tally.ornaments} ornaments, "
-        f"{tally.lights} lights, and your {tally.star} {tally.since}."
-    )
-    betrayal = (
-        f"At {tally.gifts_at} you opened gifts; "
-        f"at {tally.stripped_at}, you left me {tally.destination}."
-    )
-    verdict = tally.nickname
-    return " ".join((service, betrayal, verdict))
+def check_shape(line: str) -> None:
+    """The entry must be a single, non-empty line within the limit."""
+    if not line.strip():
+        raise ValueError("line must not be empty")
+    if "\n" in line or "\r" in line:
+        raise ValueError("line must be one line")
+    if len(line) > MAX_CHARS:
+        raise ValueError(f"line is {len(line)} chars, limit {MAX_CHARS}")
 
 
-def self_check(line: str, tally: Tally) -> None:
-    """Fail loudly rather than submit a line that breaks the rules."""
-    assert line.strip(), "line must not be empty"
-    assert "\n" not in line and "\r" not in line, "line must be one line"
-    assert len(line) <= MAX_CHARS, f"line is {len(line)} chars, limit {MAX_CHARS}"
-    required = (
-        tally.since,
-        f"{tally.ornaments} ornaments",
-        f"{tally.lights} lights",
-        tally.star,
-        tally.gifts_at,
-        tally.stripped_at,
-        tally.destination,
-        "Merry Christmas to me.",
-    )
-    for detail in required:
-        assert detail in line, f"missing key detail: {detail!r}"
+def check_evidence(line: str, complaint: Complaint) -> None:
+    """Every fact in the tally must survive into the rendered line."""
+    missing = [d for d in complaint.required_details() if d not in line]
+    if missing:
+        raise ValueError(f"missing key details: {missing!r}")
+
+
+def validated_line(complaint: Complaint) -> str:
+    line = complaint.render()
+    check_shape(line)
+    check_evidence(line, complaint)
+    return line
 
 
 def write_entry(line: str) -> Path:
@@ -90,8 +124,7 @@ def write_entry(line: str) -> Path:
 
 
 def main() -> None:
-    line = assemble(TALLY)
-    self_check(line, TALLY)
+    line = validated_line(COMPLAINT)
     write_entry(line)
     print(line)
 
