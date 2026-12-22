@@ -32,28 +32,28 @@ class Tally:
 
 
 TALLY = Tally(
-    since="Dec. 1",
+    since="all month",
     ornaments=83,
     lights=612,
     star="crooked star",
     gifts_at="6:04",
     stripped_at="6:05",
-    destination="the curb",
-    nickname="\u201cfamily tree.\u201d",
+    destination="curbside",
+    nickname="Merry Christmas to me.",
 )
 
 
 def assemble(tally: Tally) -> str:
     """Build the complaint sentence by sentence from the tally."""
     service = (
-        f"Since {tally.since}, I held {tally.ornaments} ornaments, "
-        f"{tally.lights} lights, and your {tally.star}."
+        f"I held {tally.ornaments} ornaments, "
+        f"{tally.lights} lights, and your {tally.star} {tally.since}."
     )
     betrayal = (
         f"At {tally.gifts_at} you opened gifts; "
-        f"at {tally.stripped_at} you stripped me for {tally.destination}."
+        f"at {tally.stripped_at}, you left me {tally.destination}."
     )
-    verdict = f"So much for {tally.nickname}"
+    verdict = tally.nickname
     return " ".join((service, betrayal, verdict))
 
 
@@ -70,7 +70,7 @@ def self_check(line: str, tally: Tally) -> None:
         tally.gifts_at,
         tally.stripped_at,
         tally.destination,
-        "family tree",
+        "Merry Christmas to me.",
     )
     for detail in required:
         assert detail in line, f"missing key detail: {detail!r}"
