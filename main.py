@@ -25,6 +25,12 @@ class Burden:
     star: str
     duration: str
 
+    def __post_init__(self) -> None:
+        if self.ornaments <= 0 or self.lights <= 0:
+            raise ValueError("ornaments and lights must be positive")
+        if not self.star.strip() or not self.duration.strip():
+            raise ValueError("star and duration must not be empty")
+
     def clause(self) -> str:
         items = (
             f"{self.ornaments} ornaments",
@@ -50,6 +56,18 @@ class Morning:
     gifts_at: str
     abandoned_at: str
     destination: str
+
+    def __post_init__(self) -> None:
+        def minutes(value: str) -> int:
+            hours, sep, mins = value.partition(":")
+            if not sep or not hours.isdigit() or not mins.isdigit():
+                raise ValueError(f"invalid time: {value!r}")
+            return int(hours) * 60 + int(mins)
+
+        if minutes(self.abandoned_at) <= minutes(self.gifts_at):
+            raise ValueError("abandonment must follow gift opening")
+        if not self.destination.strip():
+            raise ValueError("destination must not be empty")
 
     def clause(self) -> str:
         beats = (
